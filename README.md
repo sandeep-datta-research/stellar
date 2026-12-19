@@ -15,11 +15,10 @@
   - **Turntable** — Rotating matte-black vinyl record with etched track text and animated pivoting tonearm.
   - **iPod Classic** — Brushed aluminum body, Aqua progress bar, 3D reflected cover art, and working click wheel (`MENU`, wheel scroll, select, transport).
 - **Live Music Sources**:
-  - **YouTube Music (InnerTube)** — Full-catalog search, autocomplete suggestions, home shelves, lyrics fallback, and full-length streaming via the built-in Node proxy (`server/mochyApiPlugin.ts`) with 512 KB bounded HTTP `Range` (`206 Partial Content`) forwarding.
   - **JioSaavn (320K AAC)** — Full-length AAC streams (320 / 160 / 96 kbps) using the open DES-ECB URL decoder ported from Mochy's `JioSaavnModule.kt` (also used as an automatic fallback if YouTube rejects a track).
   - **Local Audio Files** — Drag-and-drop or import MP3, FLAC, WAV, OGG, M4A, AAC directly into your library (stored in IndexedDB so they persist across reloads).
   - **Audius & iTunes** — Extra optional search chips for Audius open streams and iTunes 30-second previews.
-- **Synced Flow Lyrics** — Live word-interpolated lyrics via **LRCLIB** (`lrclib.net`) with YouTube Music lyrics fallback, click-to-seek, blur falloff, and custom LRC editor.
+- **Synced Flow Lyrics** — Live word-interpolated lyrics via **LRCLIB** (`lrclib.net`) , click-to-seek, blur falloff, and custom LRC editor.
 - **Audio Lab (Real Web Audio API DSP)**:
   - 10-band parametric Equalizer + AutoEq-inspired presets (`Flat`, `Harman 2019`, `Sony WH-1000XM5`, `Bass Boost`, `Vocal`, `Electronic`, `Rock`, `Jazz`, `Air`, `Late Night`).
   - **8D Audio** orbital stereo panner with speed & depth.
@@ -38,7 +37,7 @@ npm run dev
 
 Open `http://127.0.0.1:5173`.
 
-> **Hosting note:** YouTube Music InnerTube (`/api/ytm/*`), JioSaavn (`/api/jiosaavn/*`), and the chunked audio proxy (`/api/stream`) run inside Vite's Node middleware (`server/mochyApiPlugin.ts`). Run with `npm run dev` or `npm run preview` (or deploy to a Node host — static-only hosts like GitHub Pages won't serve `/api/*`).
+For production, run `npm run build` followed by `npm start`. The Node server serves the web app and its music API on `PORT` (default 3000). Search uses JioSaavn with Audius and iTunes fallbacks. Static-only hosting cannot serve the API.
 
 ## Credits
 
@@ -49,7 +48,7 @@ Stellar is forked/adapted from **Mochy Music** — huge thanks to the open-sourc
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy/Metrolist)
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic)
 - **ArchiveTune** by [Rukamori](https://github.com/rukamori/ArchiveTune)
-- **RiMusic / InnerTube** by [fast4x](https://github.com/fast4x/RiMusic)
+- **RiMusic** by [fast4x](https://github.com/fast4x/RiMusic)
 - **LRCLIB** by [tranxuanthang](https://github.com/tranxuanthang/lrclib)
 - **AutoEq** ([autoeq.app](https://autoeq.app))
 - **lrc.red** ([lrc.red](https://lrc.red))

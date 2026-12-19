@@ -59,7 +59,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({ track, list, index, onRemove
           {appearance.showQualityBadge && track.qualityBadge && (
             <span
               className={`quality-badge ${
-                ['YTM', '320K', 'FULL', 'FLAC'].includes(track.qualityBadge) ? 'full' : ''
+              ['320K', 'FULL', 'FLAC'].includes(track.qualityBadge) ? 'full' : ''
               }`}
             >
               {track.qualityBadge}

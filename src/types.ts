@@ -1,9 +1,7 @@
-export type TrackSource = 'ytm' | 'jiosaavn' | 'itunes' | 'audius' | 'local' | 'synth';
-export type SearchSourceFilter = 'all' | 'ytm' | 'jiosaavn' | 'audius' | 'itunes';
+export type TrackSource = 'jiosaavn' | 'itunes' | 'audius' | 'local' | 'synth';
 
 export interface Track {
   id: string;
-  videoId?: string;
   title: string;
   artist: string;
   album: string;
@@ -85,7 +83,6 @@ export interface AppearanceSettings {
   playerStyle: PlayerStyle;
   lyricsSize: number; // 0.85 to 1.4
   showQualityBadge: boolean;
-  defaultSource: SearchSourceFilter;
 }
 
 export interface UserProfile {

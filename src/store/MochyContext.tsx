@@ -22,7 +22,7 @@ import {
 } from '../services/localFiles';
 import {
   fetchAudiusTrending,
-  fetchYtmHome,
+  searchJioSaavn,
   generateOfflineDemoTrack,
   searchItunes,
 } from '../services/musicApi';
@@ -61,7 +61,6 @@ const DEFAULT_APPEARANCE: AppearanceSettings = {
   playerStyle: 'desktop',
   lyricsSize: 1.0,
   showQualityBadge: true,
-  defaultSource: 'all',
 };
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -180,7 +179,7 @@ export const MochyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toastTimer = useRef<number | null>(null);
 
   const [localTracks, setLocalTracks] = useState<Track[]>(initial.localTracks || []);
-  const [cachedTracks, setCachedTracks] = useState<Track[]>(initial.cachedTracks || []);
+  const [cachedTracks, setCachedTracks] = useState<Track[]>((initial.cachedTracks || []).filter((t) => !t.id.startsWith('ytm-') && !t.audioUrl.includes('source=ytm')));
   const [trending, setTrending] = useState<Track[]>([]);
   const [discoverTracks, setDiscoverTracks] = useState<Track[]>([]);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(true);
@@ -287,13 +286,16 @@ export const MochyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     audioEngine.setMuted(muted);
   }, [muted]);
 
-  // Load initial home catalog from YouTube Music InnerTube (+ fallbacks)
+  // Load the home catalog, with open previews as a fallback.
   const refreshHome = useCallback(async () => {
     setIsLoadingCatalog(true);
     try {
-      const ytmHome = await fetchYtmHome();
-      let combinedTrending = ytmHome.trending;
-      let combinedDiscover = ytmHome.discover;
+      const [homeTrending, homeDiscover] = await Promise.all([
+        searchJioSaavn('top global hits'),
+        searchJioSaavn('lofi chill electronic pop'),
+      ]);
+      let combinedTrending = homeTrending;
+      let combinedDiscover = homeDiscover;
 
       if (combinedTrending.length === 0) {
         const [audTrend, itunesPop, itunesChill] = await Promise.all([

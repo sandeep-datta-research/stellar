@@ -1,22 +1,5 @@
-import { MoodItem, SearchSourceFilter, Track } from '../types';
+import { MoodItem, Track } from '../types';
 import { makeFallbackCover } from '../utils';
-
-export async function searchYtm(query: string): Promise<Track[]> {
-  try {
-    const res = await fetch(`/api/ytm/search?q=${encodeURIComponent(query)}`, {
-      signal: AbortSignal.timeout(9000),
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { tracks?: Track[] };
-    return (data.tracks || []).map((t) => ({
-      ...t,
-      artwork: t.artwork || makeFallbackCover(t.title),
-      audioUrl: `${t.audioUrl}&q=${encodeURIComponent(`${t.title} ${t.artist}`)}`,
-    }));
-  } catch {
-    return [];
-  }
-}
 
 export async function searchJioSaavn(query: string): Promise<Track[]> {
   try {
@@ -29,38 +12,6 @@ export async function searchJioSaavn(query: string): Promise<Track[]> {
       ...t,
       artwork: t.artwork || makeFallbackCover(t.title),
     }));
-  } catch {
-    return [];
-  }
-}
-
-export async function fetchYtmHome(): Promise<{ trending: Track[]; discover: Track[] }> {
-  try {
-    const res = await fetch('/api/ytm/home', { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) return { trending: [], discover: [] };
-    const data = (await res.json()) as { trending?: Track[]; discover?: Track[] };
-    const norm = (list: Track[] = []) =>
-      list.map((t) => ({
-        ...t,
-        artwork: t.artwork || makeFallbackCover(t.title),
-        audioUrl: t.source === 'ytm' ? `${t.audioUrl}&q=${encodeURIComponent(`${t.title} ${t.artist}`)}` : t.audioUrl,
-      }));
-    return { trending: norm(data.trending), discover: norm(data.discover) };
-  } catch {
-    return { trending: [], discover: [] };
-  }
-}
-
-export async function fetchYtmSuggestions(query: string): Promise<string[]> {
-  const q = query.trim();
-  if (!q) return [];
-  try {
-    const res = await fetch(`/api/ytm/suggestions?q=${encodeURIComponent(q)}`, {
-      signal: AbortSignal.timeout(3500),
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { suggestions?: string[] };
-    return data.suggestions || [];
   } catch {
     return [];
   }
@@ -194,21 +145,11 @@ export async function fetchAudiusTrending(limit = 12): Promise<Track[]> {
   }
 }
 
-export async function searchAllSources(
-  query: string,
-  filter: SearchSourceFilter = 'all'
-): Promise<Track[]> {
+export async function searchMusic(query: string): Promise<Track[]> {
   const q = query.trim();
   if (!q) return [];
-  if (filter === 'ytm') return searchYtm(q);
-  if (filter === 'jiosaavn') return searchJioSaavn(q);
-  if (filter === 'itunes') return searchItunes(q, 24);
-  if (filter === 'audius') return searchAudius(q, 20);
-  // Default: YouTube Music (InnerTube) FIRST + JioSaavn 320K AAC + fallback to Audius/iTunes if backend unavailable
-  const [ytm, saavn] = await Promise.all([searchYtm(q), searchJioSaavn(q)]);
-  if (ytm.length > 0 || saavn.length > 0) {
-    return [...ytm, ...saavn];
-  }
+  const primary = await searchJioSaavn(q);
+  if (primary.length) return primary;
   const [audius, itunes] = await Promise.all([searchAudius(q, 10), searchItunes(q, 16)]);
   return [...audius, ...itunes];
 }

@@ -1,5 +1,5 @@
-import type { Plugin, Connect } from 'vite';
-import { Innertube } from 'youtubei.js';
+import type { Plugin } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import forge from 'node-forge';
 import { Readable } from 'node:stream';
 
@@ -10,7 +10,6 @@ const JIOSAAVN_KEY = '38346591';
 
 interface ApiTrack {
   id: string;
-  videoId?: string;
   title: string;
   artist: string;
   album: string;
@@ -18,21 +17,10 @@ interface ApiTrack {
   duration: number;
   artwork: string;
   audioUrl: string;
-  source: 'ytm' | 'jiosaavn';
+  source: 'jiosaavn';
   qualityBadge: string;
   previewOnly: boolean;
   explicit?: boolean;
-}
-
-let ytPromise: Promise<Innertube> | null = null;
-function getYt(): Promise<Innertube> {
-  if (!ytPromise) {
-    ytPromise = Innertube.create({ retrieve_player: false }).catch((err) => {
-      ytPromise = null;
-      throw err;
-    });
-  }
-  return ytPromise;
 }
 
 const streamCache = new Map<string, { url: string; contentType: string; expiresAt: number }>();
@@ -110,94 +98,6 @@ async function resolveBestJioSaavnUrl(encrypted: string): Promise<{ url: string;
   return { url: orig, kbps: match[1] };
 }
 
-function parseDurationText(text?: string): number {
-  if (!text) return 0;
-  const parts = text.split(':').map((n) => parseInt(n, 10));
-  if (parts.some(Number.isNaN)) return 0;
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  return 0;
-}
-
-async function searchYtm(query: string, limit = 18): Promise<ApiTrack[]> {
-  const yt = await getYt();
-  const res = await yt.music.search(query, { type: 'song' });
-  const rawSongs = (res as unknown as { songs?: { contents?: unknown[] } }).songs?.contents || [];
-  const tracks: ApiTrack[] = [];
-
-  for (const raw of rawSongs.slice(0, limit)) {
-    const item = raw as {
-      id?: string;
-      title?: string;
-      artists?: { name?: string }[];
-      album?: { name?: string };
-      duration?: { seconds?: number; text?: string };
-      thumbnail?: { contents?: { url?: string }[] };
-      explicit?: boolean;
-    };
-    if (!item?.id || !item?.title) continue;
-    const thumbs = item.thumbnail?.contents || [];
-    const bestThumb = thumbs[thumbs.length - 1]?.url || thumbs[0]?.url || '';
-    const dur = item.duration?.seconds || parseDurationText(item.duration?.text) || 0;
-    tracks.push({
-      id: `ytm-${item.id}`,
-      videoId: item.id,
-      title: item.title,
-      artist: (item.artists || []).map((a) => a.name).filter(Boolean).join(', ') || 'YouTube Music',
-      album: item.album?.name || 'YouTube Music',
-      genre: 'YouTube Music',
-      duration: dur,
-      artwork: upgradeThumb(bestThumb),
-      audioUrl: `/api/stream?source=ytm&id=${encodeURIComponent(item.id)}`,
-      source: 'ytm',
-      qualityBadge: 'YTM',
-      previewOnly: false,
-      explicit: Boolean(item.explicit),
-    });
-  }
-
-  // Fallback to video search if songs shelf was empty
-  if (tracks.length < 4) {
-    try {
-      const vres = await yt.music.search(query, { type: 'video' });
-      const rawVideos = (vres as unknown as { videos?: { contents?: unknown[] } }).videos?.contents || [];
-      for (const raw of rawVideos.slice(0, Math.max(0, limit - tracks.length))) {
-        const item = raw as {
-          id?: string;
-          title?: string;
-          authors?: { name?: string }[];
-          artists?: { name?: string }[];
-          duration?: { seconds?: number; text?: string };
-          thumbnail?: { contents?: { url?: string }[] };
-        };
-        if (!item?.id || !item?.title) continue;
-        if (tracks.some((t) => t.videoId === item.id)) continue;
-        const thumbs = item.thumbnail?.contents || [];
-        const bestThumb = thumbs[thumbs.length - 1]?.url || thumbs[0]?.url || '';
-        tracks.push({
-          id: `ytm-${item.id}`,
-          videoId: item.id,
-          title: item.title,
-          artist:
-            (item.artists || item.authors || []).map((a) => a.name).filter(Boolean).join(', ') || 'YouTube Music',
-          album: 'YouTube Video',
-          genre: 'YouTube Music',
-          duration: item.duration?.seconds || parseDurationText(item.duration?.text) || 0,
-          artwork: upgradeThumb(bestThumb),
-          audioUrl: `/api/stream?source=ytm&id=${encodeURIComponent(item.id)}`,
-          source: 'ytm',
-          qualityBadge: 'YTM',
-          previewOnly: false,
-        });
-      }
-    } catch {
-      // ignore video fallback errors
-    }
-  }
-
-  return tracks;
-}
-
 async function searchJioSaavn(query: string, limit = 12): Promise<ApiTrack[]> {
   try {
     const url = `${JIOSAAVN_API}?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android&p=1&n=${limit}&q=${encodeURIComponent(query)}`;
@@ -249,45 +149,6 @@ async function searchJioSaavn(query: string, limit = 12): Promise<ApiTrack[]> {
   }
 }
 
-async function resolveYtmStreamUrl(videoId: string): Promise<{ url: string; contentType: string } | null> {
-  const cached = getCachedStream(`ytm:${videoId}`);
-  if (cached) return cached;
-
-  const yt = await getYt();
-  for (const client of ['IOS', 'ANDROID', 'MWEB', 'TV'] as const) {
-    try {
-      const info = await yt.getBasicInfo(videoId, { client });
-      const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
-      const url = fmt?.url;
-      if (url) {
-        const mime = (fmt.mime_type || 'audio/mp4').split(';')[0];
-        // Quick range probe to make sure YouTube didn't return a 403 link
-        const probe = await fetch(url, {
-          headers: { 'User-Agent': UA, Range: 'bytes=0-1' },
-          signal: AbortSignal.timeout(3000),
-        });
-        if (probe.ok || probe.status === 206) {
-          cacheStream(`ytm:${videoId}`, url, mime);
-          return { url, contentType: mime };
-        }
-      }
-    } catch {
-      // try next client
-    }
-  }
-  return null;
-}
-
-async function fetchYtmLyrics(videoId: string): Promise<string | null> {
-  try {
-    const yt = await getYt();
-    const lyrics = await yt.music.getLyrics(videoId);
-    return lyrics?.description?.toString() || null;
-  } catch {
-    return null;
-  }
-}
-
 function sendJson(res: any, status: number, payload: unknown) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -295,8 +156,7 @@ function sendJson(res: any, status: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
-function attachRoutes(middlewares: Connect.Server) {
-  middlewares.use(async (req, res, next) => {
+export async function handleApiRequest(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const rawUrl = req.url || '';
     if (!rawUrl.startsWith('/api/')) return next();
 
@@ -306,49 +166,7 @@ function attachRoutes(middlewares: Connect.Server) {
     try {
       // Health check
       if (path === '/api/health') {
-        return sendJson(res, 200, { ok: true, engines: ['ytm-innertube', 'jiosaavn'] });
-      }
-
-      // YouTube Music Home / Trending
-      if (path === '/api/ytm/home') {
-        const [globalHits, chillHits] = await Promise.all([
-          searchYtm('top global songs 2025 2026 hits', 14),
-          searchYtm('lofi chill electronic pop hits', 12),
-        ]);
-        return sendJson(res, 200, { trending: globalHits, discover: chillHits });
-      }
-
-      // YouTube Music Search
-      if (path === '/api/ytm/search') {
-        const q = parsed.searchParams.get('q')?.trim() || '';
-        if (!q) return sendJson(res, 200, { tracks: [] });
-        const tracks = await searchYtm(q, 20);
-        return sendJson(res, 200, { tracks });
-      }
-
-      // Autocomplete Suggestions
-      if (path === '/api/ytm/suggestions') {
-        const q = parsed.searchParams.get('q')?.trim() || '';
-        if (!q) return sendJson(res, 200, { suggestions: [] });
-        const yt = await getYt();
-        const groups = await yt.music.getSearchSuggestions(q);
-        const suggestions: string[] = [];
-        for (const g of groups || []) {
-          const items = (g as unknown as { contents?: { suggestion?: { toString: () => string } }[] }).contents || [];
-          for (const item of items) {
-            const text = item.suggestion?.toString?.();
-            if (text && !suggestions.includes(text)) suggestions.push(text);
-          }
-        }
-        return sendJson(res, 200, { suggestions: suggestions.slice(0, 8) });
-      }
-
-      // YouTube Music Lyrics fallback
-      if (path === '/api/ytm/lyrics') {
-        const id = parsed.searchParams.get('id')?.trim() || '';
-        if (!id) return sendJson(res, 200, { plain: null });
-        const plain = await fetchYtmLyrics(id);
-        return sendJson(res, 200, { plain });
+        return sendJson(res, 200, { ok: true, engines: ['jiosaavn'] });
       }
 
       // JioSaavn direct search
@@ -361,28 +179,12 @@ function attachRoutes(middlewares: Connect.Server) {
 
       // Stream proxy with HTTP Range support (enables seeking + full Web Audio API DSP)
       if (path === '/api/stream') {
-        const source = parsed.searchParams.get('source') || 'ytm';
-        const videoId = parsed.searchParams.get('id') || '';
+        const source = parsed.searchParams.get('source') || '';
         const enc = parsed.searchParams.get('enc') || '';
-        const fallbackTitle = parsed.searchParams.get('q') || '';
 
         let target: { url: string; contentType: string } | null = null;
 
-        if (source === 'ytm' && videoId) {
-          target = await resolveYtmStreamUrl(videoId);
-          // Automatic JioSaavn fallback if YouTube blocks a specific track
-          if (!target && fallbackTitle) {
-            const alt = await searchJioSaavn(fallbackTitle, 3);
-            if (alt[0]?.audioUrl) {
-              const altUrl = new URL(alt[0].audioUrl, 'http://127.0.0.1');
-              const altEnc = altUrl.searchParams.get('enc');
-              if (altEnc) {
-                const resolved = await resolveBestJioSaavnUrl(altEnc);
-                if (resolved) target = { url: resolved.url, contentType: 'audio/mp4' };
-              }
-            }
-          }
-        } else if (source === 'jiosaavn' && enc) {
+        if (source === 'jiosaavn' && enc) {
           const cached = getCachedStream(`saavn:${enc.slice(0, 48)}`);
           if (cached) {
             target = cached;
@@ -399,8 +201,7 @@ function attachRoutes(middlewares: Connect.Server) {
           return sendJson(res, 404, { error: 'Could not resolve playable audio stream' });
         }
 
-        // Bounded chunked Range forwarding — YouTube's googlevideo CDN rejects open-ended `bytes=0-`
-        // or full-file fetches with 403, so we always request bounded chunks (like Mochy's ChunkedStream).
+        // Forward bounded ranges for seeking and playback.
         const CHUNK_SIZE = 512 * 1024; // 512 KB per upstream chunk
         const rangeHeader = req.headers.range ? String(req.headers.range) : '';
         let reqStart = 0;
@@ -418,25 +219,6 @@ function attachRoutes(middlewares: Connect.Server) {
         };
 
         let upstream = await fetch(target.url, { headers: upstreamHeaders });
-
-        // If YouTube rejects even bounded range, evict cache & fall back to JioSaavn 320K/160K AAC
-        if ((!upstream.ok && upstream.status !== 206) && source === 'ytm') {
-          streamCache.delete(`ytm:${videoId}`);
-          if (fallbackTitle) {
-            const alt = await searchJioSaavn(fallbackTitle, 3);
-            if (alt[0]?.audioUrl) {
-              const altUrl = new URL(alt[0].audioUrl, 'http://127.0.0.1');
-              const altEnc = altUrl.searchParams.get('enc');
-              if (altEnc) {
-                const resolved = await resolveBestJioSaavnUrl(altEnc);
-                if (resolved) {
-                  target = { url: resolved.url, contentType: 'audio/mp4' };
-                  upstream = await fetch(target.url, { headers: upstreamHeaders });
-                }
-              }
-            }
-          }
-        }
 
         if (!upstream.ok && upstream.status !== 206) {
           return sendJson(res, upstream.status, { error: 'Upstream stream rejected request' });
@@ -467,17 +249,16 @@ function attachRoutes(middlewares: Connect.Server) {
     } catch (err) {
       return sendJson(res, 500, { error: err instanceof Error ? err.message : 'Server error' });
     }
-  });
 }
 
 export function mochyApiPlugin(): Plugin {
   return {
-    name: 'mochy-innertube-api',
+    name: 'stellar-music-api',
     configureServer(server) {
-      attachRoutes(server.middlewares);
+      server.middlewares.use(handleApiRequest);
     },
     configurePreviewServer(server) {
-      attachRoutes(server.middlewares);
+      server.middlewares.use(handleApiRequest);
     },
   };
 }

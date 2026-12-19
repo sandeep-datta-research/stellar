@@ -6,15 +6,15 @@
   "description": "Stellar — a free, open-source web music player built on top of Mochy Music by realidkroo (GPL-3.0).",
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
-    "build": "tsc && vite build",
-    "preview": "vite preview --port 4173"
+    "build": "tsc && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "preview": "vite preview --port 4173",
+    "start": "node dist-server/index.js"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
     "node-forge": "^1.4.5",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "youtubei.js": "^18.3.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/node-forge": "^1.3.14",

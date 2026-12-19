@@ -154,7 +154,7 @@ export const HomeScreen: React.FC = () => {
               Trending Now <ChevronRight size={19} color="var(--soft)" />
             </h2>
             <span style={{ fontSize: 12.5, color: 'var(--faint)', fontWeight: 600 }}>
-              {isLoadingCatalog ? 'Loading...' : 'YouTube Music InnerTube'}
+              {isLoadingCatalog ? 'Loading...' : 'Music catalog'}
             </span>
           </div>
           {trending.length > 0 && renderCardRail(trending.slice(0, 12), trending)}

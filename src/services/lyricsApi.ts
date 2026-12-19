@@ -110,24 +110,6 @@ export async function fetchLyrics(track: Track): Promise<LyricsResult> {
         return result;
       }
     }
-    // Fallback to YouTube Music InnerTube lyrics for tracks missing on LRCLIB
-    if (track.videoId) {
-      const yRes = await fetch(`/api/ytm/lyrics?id=${encodeURIComponent(track.videoId)}`, {
-        signal: AbortSignal.timeout(4500),
-      });
-      if (yRes.ok) {
-        const yData = (await yRes.json()) as { plain?: string | null };
-        if (yData.plain) {
-          const result: LyricsResult = {
-            synced: [],
-            plain: yData.plain,
-            source: 'YouTube Music',
-          };
-          lyricsCache.set(cacheKey, result);
-          return result;
-        }
-      }
-    }
   } catch {
     // offline or timeout
   }
