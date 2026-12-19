@@ -238,7 +238,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           return;
         }
         const nodeStream = Readable.fromWeb(upstream.body as any);
-        req.on('close', () => {
+        res.on('close', () => {
           nodeStream.destroy();
         });
         nodeStream.pipe(res);
