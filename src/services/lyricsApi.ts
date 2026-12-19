@@ -52,6 +52,64 @@ interface LrcLibItem {
   instrumental?: boolean;
   trackName?: string;
   artistName?: string;
+  duration?: number;
+}
+
+function cleanTrackTitle(raw: string): string {
+  return raw
+    .replace(/\s*\((from|feat\.?|ft\.?|with|official|video|audio|lyric|remix|remaster|slowed|reverb|lofi|sped\s*up|trending|acoustic|instrumental|version|edit|flip|cover)[^)]*\)/gi, '')
+    .replace(/\s*\[[^\]]*\]/g, '')
+    .replace(/\s*[-–—|]\s*(trending|slowed|reverb|lofi|sped\s*up|official|from|remix|acoustic|instrumental).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pickBestLrcMatch(items: LrcLibItem[], track: Track, cleanTitle: string): LrcLibItem | null {
+  if (!items.length) return null;
+  const targetTitle = cleanTitle.toLowerCase();
+  const artistTokens = track.artist
+    .toLowerCase()
+    .split(/[,/&]|feat\.?|ft\.?/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+
+  let best: LrcLibItem | null = null;
+  let bestScore = -1;
+
+  for (const item of items) {
+    if (!item.syncedLyrics && !item.plainLyrics && !item.instrumental) continue;
+    let score = 0;
+    const itemTitle = (item.trackName || '').toLowerCase();
+    const itemArtist = (item.artistName || '').toLowerCase();
+
+    if (itemTitle === targetTitle) score += 60;
+    else if (itemTitle.includes(targetTitle) || targetTitle.includes(itemTitle)) score += 28;
+
+    let artistMatched = false;
+    for (const tok of artistTokens) {
+      if (itemArtist.includes(tok)) {
+        score += 32;
+        artistMatched = true;
+      }
+    }
+    if (!artistMatched && artistTokens.length > 0 && itemTitle !== targetTitle) {
+      score -= 10;
+    }
+
+    if (item.syncedLyrics) score += 25;
+    if (track.duration > 0 && item.duration) {
+      const diff = Math.abs(track.duration - item.duration);
+      if (diff <= 3) score += 18;
+      else if (diff <= 10) score += 10;
+      else if (diff > 45) score -= 12;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return bestScore >= 20 ? best : null;
 }
 
 export async function fetchLyrics(track: Track): Promise<LyricsResult> {
@@ -59,55 +117,73 @@ export async function fetchLyrics(track: Track): Promise<LyricsResult> {
     return {
       synced: parseLrc(track.lyricsOverride, track.duration),
       plain: track.lyricsOverride.replace(TIME_TAG_RE, '').trim(),
-      source: 'Embedded / Custom',
+      source: 'Custom',
     };
   }
 
-  const cacheKey = `${track.artist.toLowerCase()}::${track.title.toLowerCase()}`;
+  const cleanTitle = cleanTrackTitle(track.title) || track.title.trim();
+  const cacheKey = `${cleanTitle.toLowerCase()}::${track.artist.toLowerCase()}`;
   const cached = lyricsCache.get(cacheKey);
   if (cached) return cached;
 
   try {
-    const cleanTitle = track.title.replace(/\s*\((feat|ft|with|official|remix|remaster)[^)]*\)/gi, '').trim();
-    const params = new URLSearchParams({
-      artist_name: track.artist.split(',')[0].trim(),
-      track_name: cleanTitle,
-    });
-    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`, {
-      signal: AbortSignal.timeout(5500),
-    });
-
-    if (res.ok) {
-      const data = (await res.json()) as LrcLibItem;
-      if (data.syncedLyrics || data.plainLyrics || data.instrumental) {
+    // 1. Artist-agnostic track_name search avoids 404s when composers/lyricists are listed first
+    const byTrackRes = await fetch(
+      `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTitle)}`,
+      { signal: AbortSignal.timeout(5500) }
+    );
+    if (byTrackRes.ok) {
+      const items = (await byTrackRes.json()) as LrcLibItem[];
+      const match = pickBestLrcMatch(items, track, cleanTitle);
+      if (match) {
         const result: LyricsResult = {
-          synced: data.syncedLyrics ? parseLrc(data.syncedLyrics, track.duration) : [],
-          plain: data.plainLyrics || '',
-          instrumental: Boolean(data.instrumental),
-          source: 'LRCLIB',
+          synced: match.syncedLyrics ? parseLrc(match.syncedLyrics, track.duration) : [],
+          plain: match.plainLyrics || '',
+          instrumental: Boolean(match.instrumental),
+          source: 'Synced',
         };
         lyricsCache.set(cacheKey, result);
         return result;
       }
     }
 
-    // Fallback search query
-    const sRes = await fetch(
-      `https://lrclib.net/api/search?q=${encodeURIComponent(`${track.artist.split(',')[0]} ${cleanTitle}`)}`,
+    // 2. Looser full-text search
+    const qRes = await fetch(
+      `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTitle} ${track.artist.split(',')[0].trim()}`)}`,
       { signal: AbortSignal.timeout(5500) }
     );
-    if (sRes.ok) {
-      const items = (await sRes.json()) as LrcLibItem[];
-      const match = items.find((i) => i.syncedLyrics) || items.find((i) => i.plainLyrics);
+    if (qRes.ok) {
+      const items = (await qRes.json()) as LrcLibItem[];
+      const match = pickBestLrcMatch(items, track, cleanTitle);
       if (match) {
         const result: LyricsResult = {
           synced: match.syncedLyrics ? parseLrc(match.syncedLyrics, track.duration) : [],
           plain: match.plainLyrics || '',
           instrumental: Boolean(match.instrumental),
-          source: 'LRCLIB',
+          source: 'Synced',
         };
         lyricsCache.set(cacheKey, result);
         return result;
+      }
+    }
+
+    // 3. Fallback to built-in JioSaavn lyrics if available
+    if (track.source === 'jiosaavn' && track.id.startsWith('saavn-')) {
+      const saavnId = track.id.slice('saavn-'.length);
+      const sRes = await fetch(`/api/lyrics?id=${encodeURIComponent(saavnId)}`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (sRes.ok) {
+        const data = (await sRes.json()) as { plain?: string | null };
+        if (data.plain) {
+          const result: LyricsResult = {
+            synced: [],
+            plain: data.plain,
+            source: 'Lyrics',
+          };
+          lyricsCache.set(cacheKey, result);
+          return result;
+        }
       }
     }
   } catch {

@@ -13,6 +13,7 @@ import { StylesScreen } from './screens/StylesScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { AboutScreen } from './screens/AboutScreen';
+import { DownloadScreen } from './screens/DownloadScreen';
 
 const Shell: React.FC = () => {
   const { route, toast } = useMochy();
@@ -29,6 +30,7 @@ const Shell: React.FC = () => {
         {route === 'styles' && <StylesScreen />}
         {route === 'profile' && <ProfileScreen />}
         {route === 'stats' && <StatsScreen />}
+        {route === 'download' && <DownloadScreen />}
         {route === 'about' && <AboutScreen />}
       </main>
 

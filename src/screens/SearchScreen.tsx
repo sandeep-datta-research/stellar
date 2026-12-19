@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Search as SearchIcon, User, X } from 'lucide-react';
 import { useMochy } from '../store/MochyContext';
-import { MOODS, searchMusic } from '../services/musicApi';
+import { MOODS, fetchSuggestions, searchMusic } from '../services/musicApi';
 import { Track } from '../types';
 import { TrackRow } from '../components/TrackRow';
 import { makeFallbackCover } from '../utils';
@@ -12,6 +12,7 @@ export const SearchScreen: React.FC = () => {
   const [results, setResults] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeMood, setActiveMood] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -22,18 +23,23 @@ export const SearchScreen: React.FC = () => {
     const trimmed = query.trim();
     if (!trimmed) {
       setResults([]);
+      setSuggestions([]);
       setLoading(false);
       return;
     }
     const timer = window.setTimeout(async () => {
       setLoading(true);
-      const tracks = await searchMusic(trimmed);
+      const [tracks, suggs] = await Promise.all([
+        searchMusic(trimmed),
+        activeMood ? Promise.resolve([]) : fetchSuggestions(trimmed),
+      ]);
       registerTracks(tracks);
       setResults(tracks);
+      setSuggestions(suggs);
       setLoading(false);
-    }, 340);
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [query, registerTracks]);
+  }, [query, registerTracks, activeMood]);
 
   const coverPool = [...trending, ...discoverTracks].map((t) => t.artwork).filter(Boolean);
 
@@ -59,7 +65,7 @@ export const SearchScreen: React.FC = () => {
               setActiveMood(null);
               setQuery(e.target.value);
             }}
-            placeholder="Search for tracks, albums, artists..."
+            placeholder="Search songs, artists, or albums..."
           />
           {loading && <Loader2 size={18} className="vinyl-spin" color="var(--soft)" />}
           {query && (
@@ -78,16 +84,35 @@ export const SearchScreen: React.FC = () => {
           )}
         </div>
 
+        {/* Clean autocomplete suggestions (no source/provider clutter) */}
+        {suggestions.length > 0 && query.trim() && (
+          <div className="chip-row" style={{ marginTop: 12 }}>
+            {suggestions.slice(0, 6).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="chip press"
+                style={{ fontSize: 12.5, padding: '6px 13px', background: 'rgba(255,255,255,0.06)' }}
+                onClick={() => setQuery(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Results or Moods & moments */}
         {query.trim() ? (
           <section style={{ marginTop: 22 }}>
             <div className="section-head" style={{ marginTop: 10 }}>
-              <h2>{activeMood ? `${activeMood}` : `Results for "${query.trim()}"`}</h2>
-              <span style={{ fontSize: 12.5, color: 'var(--faint)' }}>{results.length} found</span>
+              <h2>{activeMood ? `${activeMood}` : `Top results`}</h2>
+              <span style={{ fontSize: 12.5, color: 'var(--faint)' }}>
+                {results.length} track{results.length === 1 ? '' : 's'}
+              </span>
             </div>
             {results.length === 0 && !loading ? (
               <div className="mochy-card" style={{ textAlign: 'center', color: 'var(--soft)', padding: 36 }}>
-                No tracks found. Try another keyword.
+                No tracks found. Try another search term.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -119,8 +144,8 @@ export const SearchScreen: React.FC = () => {
                   >
                     <span className="mood-card-label">{mood.label}</span>
                     <div className="mood-card-tiles">
-                      <img className="mood-card-tile" src={c1} alt="" />
-                      <img className="mood-card-tile" src={c2} alt="" />
+                      <img className="mood-card-tile" src={c1} alt="" referrerPolicy="no-referrer" />
+                      <img className="mood-card-tile" src={c2} alt="" referrerPolicy="no-referrer" />
                     </div>
                   </button>
                 );

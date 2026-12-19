@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, ChevronRight, Pause, Play, RefreshCw, Sparkles, User } from 'lucide-react';
+import { ArrowRight, ChevronRight, Download, Pause, Play, RefreshCw, Sparkles, User } from 'lucide-react';
 import { useMochy } from '../store/MochyContext';
 import { Track } from '../types';
 import { TrackRow } from '../components/TrackRow';
@@ -63,10 +63,19 @@ export const HomeScreen: React.FC = () => {
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
+            className="btn-pill-soft press"
+            style={{ padding: '0 14px', height: 40, fontSize: 13 }}
+            onClick={() => setRoute('download')}
+            aria-label="Download Stellar App"
+          >
+            <Download size={15} /> Get App
+          </button>
+          <button
+            type="button"
             className="icon-circle press"
             onClick={refreshHome}
-            aria-label="Refresh catalog"
-            title="Refresh catalog"
+            aria-label="Refresh feed"
+            title="Refresh feed"
           >
             <RefreshCw size={17} />
           </button>
@@ -154,7 +163,7 @@ export const HomeScreen: React.FC = () => {
               Trending Now <ChevronRight size={19} color="var(--soft)" />
             </h2>
             <span style={{ fontSize: 12.5, color: 'var(--faint)', fontWeight: 600 }}>
-              {isLoadingCatalog ? 'Loading...' : 'Music catalog'}
+              {isLoadingCatalog ? 'Loading...' : 'Top picks'}
             </span>
           </div>
           {trending.length > 0 && renderCardRail(trending.slice(0, 12), trending)}
@@ -173,6 +182,10 @@ export const HomeScreen: React.FC = () => {
             ))}
           </div>
         </section>
+
+        <footer style={{ textAlign: 'center', color: 'var(--faint)', fontSize: 12.5, fontWeight: 600, marginTop: 32 }}>
+          Stellar · Built by Sandeep
+        </footer>
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ const NAV_TABS: { id: AppRoute; label: string; routes: AppRoute[] }[] = [
   {
     id: 'settings',
     label: 'Stellar',
-    routes: ['settings', 'audiolab', 'customize', 'styles', 'stats', 'profile', 'about'],
+    routes: ['settings', 'audiolab', 'customize', 'styles', 'stats', 'profile', 'download', 'about'],
   },
 ];
 

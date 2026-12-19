@@ -20,12 +20,7 @@ import {
   resolveLocalAudioUrl,
   saveLocalAudioBlob,
 } from '../services/localFiles';
-import {
-  fetchAudiusTrending,
-  searchJioSaavn,
-  generateOfflineDemoTrack,
-  searchItunes,
-} from '../services/musicApi';
+import { fetchHomeCatalog, generateOfflineDemoTrack } from '../services/musicApi';
 import { extractDominantColor, makeFallbackCover, uid } from '../utils';
 
 const STORAGE_KEY = 'mochy-music-web-v1';
@@ -83,11 +78,31 @@ interface PersistedData {
   volume: number;
 }
 
+function isDeadSource(t: Track): boolean {
+  return t.audioUrl?.includes('source=ytm') || t.id.startsWith('ytm-') || t.id.startsWith('ytv-');
+}
+
 function loadPersisted(): Partial<PersistedData> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Partial<PersistedData>;
+    const parsed = JSON.parse(raw) as Partial<PersistedData>;
+    // Automatically strip stale cached YouTube tracks from older sessions so they never 404
+    const cleanCached = (parsed.cachedTracks || []).filter((t) => !isDeadSource(t)).map((t) =>
+      t.hls && t.audioUrl.startsWith('/api/sc/hls')
+        ? { ...t, audioUrl: t.audioUrl.replace('/api/sc/hls', '/api/sc/playlist') }
+        : t
+    );
+    const deadIds = new Set(
+      (parsed.cachedTracks || []).filter(isDeadSource).map((t) => t.id)
+    );
+    const isDeadId = (id: string) => deadIds.has(id) || id.startsWith('ytm-') || id.startsWith('ytv-');
+    return {
+      ...parsed,
+      cachedTracks: cleanCached,
+      recentIds: (parsed.recentIds || []).filter((id) => !isDeadId(id)),
+      likedIds: (parsed.likedIds || []).filter((id) => !isDeadId(id)),
+    };
   } catch {
     return {};
   }
@@ -179,7 +194,7 @@ export const MochyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toastTimer = useRef<number | null>(null);
 
   const [localTracks, setLocalTracks] = useState<Track[]>(initial.localTracks || []);
-  const [cachedTracks, setCachedTracks] = useState<Track[]>((initial.cachedTracks || []).filter((t) => !t.id.startsWith('ytm-') && !t.audioUrl.includes('source=ytm')));
+  const [cachedTracks, setCachedTracks] = useState<Track[]>(initial.cachedTracks || []);
   const [trending, setTrending] = useState<Track[]>([]);
   const [discoverTracks, setDiscoverTracks] = useState<Track[]>([]);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(true);
@@ -286,26 +301,13 @@ export const MochyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     audioEngine.setMuted(muted);
   }, [muted]);
 
-  // Load the home catalog, with open previews as a fallback.
+  // Load initial home catalog (JioSaavn-first smart feed + offline fallback)
   const refreshHome = useCallback(async () => {
     setIsLoadingCatalog(true);
     try {
-      const [homeTrending, homeDiscover] = await Promise.all([
-        searchJioSaavn('top global hits'),
-        searchJioSaavn('lofi chill electronic pop'),
-      ]);
-      let combinedTrending = homeTrending;
-      let combinedDiscover = homeDiscover;
-
-      if (combinedTrending.length === 0) {
-        const [audTrend, itunesPop, itunesChill] = await Promise.all([
-          fetchAudiusTrending(10),
-          searchItunes('LANY The Weeknd Dua Lipa', 12),
-          searchItunes('synthwave lofi chill electronic', 10),
-        ]);
-        combinedTrending = [...audTrend, ...itunesPop].slice(0, 18);
-        combinedDiscover = [...itunesChill, ...itunesPop.slice(4)].slice(0, 16);
-      }
+      const home = await fetchHomeCatalog();
+      const combinedTrending = home.trending;
+      const combinedDiscover = home.discover;
 
       if (combinedTrending.length === 0) {
         const demo = generateOfflineDemoTrack();
@@ -401,9 +403,14 @@ export const MochyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
 
+      let isHls = Boolean(track.hls);
+      if (isHls && url.startsWith('/api/sc/hls')) {
+        url = url.replace('/api/sc/hls', '/api/sc/playlist');
+      }
+
       setCurrentTime(0);
       setDuration(track.duration || 0);
-      await audioEngine.loadAndPlay(url, true, fx.crossfadeSec);
+      await audioEngine.loadAndPlay(url, true, fx.crossfadeSec, isHls);
     },
     [queue, fx.crossfadeSec, registerTracks, showToast]
   );

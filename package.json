@@ -2,16 +2,48 @@
   "name": "stellar-music",
   "private": true,
   "version": "10.4.0",
+  "main": "electron-dist/main.cjs",
   "type": "module",
-  "description": "Stellar — a free, open-source web music player built on top of Mochy Music by realidkroo (GPL-3.0).",
+  "description": "Stellar — a free, open-source web & desktop music player built on top of Mochy Music by realidkroo (GPL-3.0).",
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
-    "build": "npm run build:api && tsc && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "build": "npm run build:api && tsc && vite build",
     "preview": "vite preview --port 4173",
-    "start": "node dist-server/index.js",
+    "electron:compile": "esbuild electron/main.ts --bundle --platform=node --format=cjs --external:electron --external:node-forge --outfile=electron-dist/main.cjs",
+    "electron:start": "npm run build && npm run electron:compile && electron .",
+    "desktop:build": "npm run build && npm run electron:compile && electron-builder --win",
     "build:api": "esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.js"
   },
+  "build": {
+    "appId": "com.stellar.music",
+    "productName": "Stellar",
+    "copyright": "Built on top of Mochy Music by realidkroo (GPL-3.0)",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron-dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "public/icon-512.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Stellar"
+    },
+    "portable": {
+      "artifactName": "Stellar-Portable-${version}.exe"
+    }
+  },
   "dependencies": {
+    "hls.js": "^1.7.5",
     "lucide-react": "^0.469.0",
     "node-forge": "^1.4.5",
     "react": "^18.3.1",
@@ -22,7 +54,9 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "esbuild": "^0.25.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }

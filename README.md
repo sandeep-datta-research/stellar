@@ -2,7 +2,7 @@
 
 <img src="public/logo.svg" alt="Stellar Logo" width="64" height="64" />
 
-**Stellar** is a sleek, free, open-source web music player. Built on top of **Mochy Music** by **realidkroo** ([github.com/realidkroo/Mochy-Music](https://github.com/realidkroo/Mochy-Music)) and distributed under **GPL-3.0**.
+**Stellar** is a sleek, free, open-source web & desktop music player. Built by **Sandeep**, on top of **Mochy Music** by **realidkroo** ([github.com/realidkroo/Mochy-Music](https://github.com/realidkroo/Mochy-Music)), and distributed under **GPL-3.0**.
 
 > Free and open source. No account required, no ads, no telemetry, no paywalls.
 
@@ -14,11 +14,9 @@
   - **Flagship** — Edge-to-edge album art melting into color-matched blur with bottom synced-lyric preview pill.
   - **Turntable** — Rotating matte-black vinyl record with etched track text and animated pivoting tonearm.
   - **iPod Classic** — Brushed aluminum body, Aqua progress bar, 3D reflected cover art, and working click wheel (`MENU`, wheel scroll, select, transport).
-- **Live Music Sources**:
-  - **JioSaavn (320K AAC)** — Full-length AAC streams (320 / 160 / 96 kbps) using the open DES-ECB URL decoder ported from Mochy's `JioSaavnModule.kt` (also used as an automatic fallback if YouTube rejects a track).
-  - **Local Audio Files** — Drag-and-drop or import MP3, FLAC, WAV, OGG, M4A, AAC directly into your library (stored in IndexedDB so they persist across reloads).
-  - **Audius & iTunes** — Extra optional search chips for Audius open streams and iTunes 30-second previews.
-- **Synced Flow Lyrics** — Live word-interpolated lyrics via **LRCLIB** (`lrclib.net`) , click-to-seek, blur falloff, and custom LRC editor.
+- **Smart Unified Search (Zero Clutter)** — Just type a song, artist, or album. Stellar automatically fetches, deduplicates, and ranks the best full-length playable tracks (high-bitrate JioSaavn AAC primary, seamlessly complemented by SoundCloud & Archive when helpful, plus local audio file import in IndexedDB). No confusing provider tabs or YouTube playback failures.
+- **Synced Flow Lyrics** — Live word-interpolated lyrics via **LRCLIB** (`lrclib.net`), click-to-seek, blur falloff, and custom LRC editor.
+- **Installable Mobile & Desktop App** — Built-in **Get Stellar** download screen for 1-tap **Android & iOS** install straight from the website (PWA), plus standalone **Windows `.exe`** (installer & portable) via Electron (`npm run desktop:build`).
 - **Audio Lab (Real Web Audio API DSP)**:
   - 10-band parametric Equalizer + AutoEq-inspired presets (`Flat`, `Harman 2019`, `Sony WH-1000XM5`, `Bass Boost`, `Vocal`, `Electronic`, `Rock`, `Jazz`, `Air`, `Late Night`).
   - **8D Audio** orbital stereo panner with speed & depth.
@@ -37,7 +35,7 @@ npm run dev
 
 Open `http://127.0.0.1:5173`.
 
-For production, run `npm run build` followed by `npm start`. The Node server serves the web app and its music API on `PORT` (default 3000). Search uses JioSaavn with Audius and iTunes fallbacks. Static-only hosting cannot serve the API.
+> **Hosting note:** The smart music API (`/api/home`, `/api/search`, `/api/suggestions`, `/api/stream`) runs seamlessly on both local Vite (`npm run dev` / `npm run preview`) and **Vercel Functions** (`api/index.ts` + `vercel.json`).
 
 ## Credits
 
@@ -48,7 +46,11 @@ Stellar is forked/adapted from **Mochy Music** — huge thanks to the open-sourc
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy/Metrolist)
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic)
 - **ArchiveTune** by [Rukamori](https://github.com/rukamori/ArchiveTune)
-- **RiMusic** by [fast4x](https://github.com/fast4x/RiMusic)
+- **RiMusic / InnerTube** by [fast4x](https://github.com/fast4x/RiMusic)
 - **LRCLIB** by [tranxuanthang](https://github.com/tranxuanthang/lrclib)
 - **AutoEq** ([autoeq.app](https://autoeq.app))
 - **lrc.red** ([lrc.red](https://lrc.red))
+
+---
+
+**Built by Sandeep**

@@ -1,3 +1,4 @@
+import Hls from 'hls.js';
 import { EqSettings, FxSettings, ReverbPreset } from '../types';
 import { EQ_FREQUENCIES } from './eqPresets';
 
@@ -43,6 +44,7 @@ class MochyAudioEngine {
   private currentFx: FxSettings | null = null;
   private currentEq: EqSettings | null = null;
   private crossfadeTimer: number | null = null;
+  private hlsInstance: Hls | null = null;
 
   // Event listeners
   private onTimeUpdateCb?: (time: number, duration: number) => void;
@@ -360,9 +362,52 @@ class MochyAudioEngine {
     this.eightDRaf = requestAnimationFrame(tick);
   }
 
-  public async loadAndPlay(url: string, autoPlay = true, crossfadeSec = 0) {
+  public async loadAndPlay(url: string, autoPlay = true, crossfadeSec = 0, isHls = false) {
     this.ensureGraph();
     this.usingCorsFallback = false;
+
+    if (this.hlsInstance) {
+      this.hlsInstance.destroy();
+      this.hlsInstance = null;
+    }
+
+    if (isHls) {
+      const inactive = this.getInactiveEl();
+      inactive.pause();
+      if (this.ctx && this.gainA && this.gainB) {
+        const now = this.ctx.currentTime;
+        this.gainA.gain.setValueAtTime(this.activeDeck === 'A' ? 1 : 0, now);
+        this.gainB.gain.setValueAtTime(this.activeDeck === 'B' ? 1 : 0, now);
+      }
+      const el = this.getEl();
+      const isSameOrigin = url.startsWith('/api/') || url.startsWith('blob:');
+      el.crossOrigin = isSameOrigin ? null : 'anonymous';
+      if (Hls.isSupported()) {
+        const hls = new Hls({ enableWorker: true });
+        this.hlsInstance = hls;
+        hls.loadSource(url);
+        hls.attachMedia(el);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          el.playbackRate = this.currentFx?.playbackRate ?? 1;
+          if (autoPlay) el.play().catch(() => this.onPlayStateCb?.(false));
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              hls.startLoad();
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              this.onErrorCb?.('This track stream failed to load. Try another version.');
+            }
+          }
+        });
+      } else if (el.canPlayType('application/vnd.apple.mpegurl')) {
+        el.src = url;
+        if (autoPlay) await el.play().catch(() => this.onPlayStateCb?.(false));
+      }
+      return;
+    }
 
     if (this.crossfadeTimer) {
       window.clearInterval(this.crossfadeTimer);

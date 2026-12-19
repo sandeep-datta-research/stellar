@@ -1,4 +1,4 @@
-export type TrackSource = 'jiosaavn' | 'itunes' | 'audius' | 'local' | 'synth';
+export type TrackSource = 'jiosaavn' | 'soundcloud' | 'archive' | 'itunes' | 'audius' | 'local' | 'synth';
 
 export interface Track {
   id: string;
@@ -17,6 +17,7 @@ export interface Track {
   localFileKey?: string;
   accentColor?: string;
   lyricsOverride?: string;
+  hls?: boolean;
 }
 
 export interface Playlist {
@@ -112,6 +113,7 @@ export type AppRoute =
   | 'styles'
   | 'stats'
   | 'profile'
+  | 'download'
   | 'about';
 
 export interface MoodItem {

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   ChevronRight,
+  Download,
   Info,
   Palette,
   Search as SearchIcon,
@@ -60,6 +61,16 @@ const ITEMS: { route: AppRoute; title: string; subtitle: string; icon: React.Rea
 export const SettingsScreen: React.FC = () => {
   const { setRoute } = useMochy();
   const [search, setSearch] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(true);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   const q = search.trim().toLowerCase();
   const filtered = q
@@ -135,6 +146,32 @@ export const SettingsScreen: React.FC = () => {
               <ChevronRight size={19} color="var(--faint)" />
             </button>
           ))}
+        </div>
+
+        {/* Get Stellar App (Mobile & Desktop) */}
+        {!q && (
+          <button
+            type="button"
+            className="settings-row press"
+            onClick={() => setRoute('download')}
+            style={{ marginTop: 14, borderColor: 'rgba(255,255,255,0.16)' }}
+          >
+            <div className="settings-row-icon" style={{ background: 'rgba(255,255,255,0.14)' }}>
+              <Download size={20} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 17, fontWeight: 800 }}>Get Stellar App</div>
+              <div style={{ fontSize: 13, color: 'var(--soft)', marginTop: 2 }}>
+                {installPrompt
+                  ? 'Install directly on this phone or computer in 1 tap'
+                  : 'Download / install for Android, iPhone, Windows, Mac & Linux'}
+              </div>
+            </div>
+            <ChevronRight size={19} color="var(--faint)" />
+          </button>
+        )}
+        <div style={{ textAlign: 'center', color: 'var(--faint)', fontSize: 12.5, fontWeight: 600, marginTop: 26 }}>
+          Stellar v10.4.0 · Built by Sandeep
         </div>
       </div>
     </div>

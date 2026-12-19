@@ -116,8 +116,8 @@ export const LyricsView: React.FC<LyricsViewProps> = ({ compact = false, align =
               const isActive = idx === activeIdx;
               const dist = Math.abs(idx - activeIdx);
               const blurPx =
-                appearance.blurLevel === 'off' ? 0 : isActive ? 0 : Math.min(4.5, Math.max(0.6, (dist - 0.5) * 1.15));
-              const opacity = isActive ? 1 : Math.max(0.2, 0.58 - dist * 0.11);
+                appearance.blurLevel === 'off' ? 0 : isActive ? 0 : Math.min(2.2, Math.max(0.4, (dist - 0.5) * 0.7));
+              const opacity = isActive ? 1 : Math.max(0.32, 0.66 - dist * 0.1);
 
               return (
                 <div
@@ -175,10 +175,10 @@ export const LyricsView: React.FC<LyricsViewProps> = ({ compact = false, align =
         )}
 
         {!lyricsLoading && !lyrics?.instrumental && synced.length === 0 && !lyrics?.plain && (
-          <div style={{ paddingTop: 50, color: 'rgba(255,255,255,0.55)' }}>
-            <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 8 }}>No synced lyrics found</div>
+          <div style={{ paddingTop: 50, color: 'rgba(255,255,255,0.62)' }}>
+            <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 8 }}>No lyrics available</div>
             <div style={{ fontSize: 14, marginBottom: 16 }}>
-              We checked LRCLIB automatically. You can paste your own LRC lyrics anytime.
+              Lyrics aren't available for this track yet. You can add your own anytime.
             </div>
             <button
               type="button"
@@ -188,7 +188,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({ compact = false, align =
                 setEditing(true);
               }}
             >
-              <Edit3 size={14} /> Add LRC lyrics
+              <Edit3 size={14} /> Add lyrics
             </button>
           </div>
         )}
@@ -205,7 +205,7 @@ export const LyricsView: React.FC<LyricsViewProps> = ({ compact = false, align =
             padding: '4px 8px 0',
           }}
         >
-          <span>Lyrics · {lyrics?.source}</span>
+          <span>{synced.length > 0 ? 'Synced lyrics' : 'Lyrics'}</span>
           <button
             type="button"
             onClick={() => {

@@ -31,7 +31,7 @@ export const AboutScreen: React.FC = () => {
           <div>
             <h1 className="page-title" style={{ margin: 0 }}>Stellar</h1>
             <div style={{ color: 'var(--soft)', fontSize: 14, fontWeight: 600 }}>
-              Music Player · v10.4.0 · GPL-3.0
+              Music Player · v10.4.0 · GPL-3.0 · Built by Sandeep
             </div>
           </div>
         </div>
@@ -68,6 +68,10 @@ export const AboutScreen: React.FC = () => {
               <ExternalLink size={16} color="var(--faint)" />
             </a>
           ))}
+        </div>
+
+        <div style={{ textAlign: 'center', color: 'var(--faint)', fontSize: 13, fontWeight: 600, marginTop: 28 }}>
+          Built by Sandeep
         </div>
       </div>
     </div>

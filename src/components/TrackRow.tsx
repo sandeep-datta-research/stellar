@@ -56,14 +56,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({ track, list, index, onRemove
       <div className="track-row-info">
         <div className="track-row-title" style={{ color: active ? '#fff' : undefined }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{track.title}</span>
-          {appearance.showQualityBadge && track.qualityBadge && (
-            <span
-              className={`quality-badge ${
-              ['320K', 'FULL', 'FLAC'].includes(track.qualityBadge) ? 'full' : ''
-              }`}
-            >
-              {track.qualityBadge}
-            </span>
+          {appearance.showQualityBadge && track.source === 'local' && track.qualityBadge && (
+            <span className="quality-badge full">{track.qualityBadge}</span>
           )}
         </div>
         <div className="track-row-sub">
