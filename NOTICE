@@ -1,0 +1,20 @@
+# NOTICE & CREDITS
+
+**Stellar** is a free, open-source web music player built on top of
+**Mochy Music** by **realidkroo**:
+https://github.com/realidkroo/Mochy-Music
+
+License: GNU General Public License v3.0 (GPL-3.0). See `LICENSE`.
+
+No paywalls, no ads, no monetization. Always free.
+
+## Original & Upstream Credits
+- **Mochy Music** by realidkroo — https://github.com/realidkroo/Mochy-Music
+- **ViviMusic** by vivizzz007Z — https://github.com/vivizzz007/vivi-music (base app of Mochy)
+- **Metrolist** by Mostafa Alagamy — https://github.com/mostafaalagamy/Metrolist (base framework)
+- **SimpMusic** by maxrave-dev — https://github.com/maxrave-dev/SimpMusic
+- **ArchiveTune** by Rukamori — https://github.com/rukamori/ArchiveTune
+- **RiMusic / InnerTube** by fast4x — https://github.com/fast4x/RiMusic
+- **LRCLIB** by tranxuanthang — https://github.com/tranxuanthang/lrclib (https://lrclib.net/)
+- **AutoEq** — https://autoeq.app
+- **lrc.red** — https://lrc.red

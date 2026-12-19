@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="stellarGrad" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#E4E7FF" />
+      <stop offset="100%" stop-color="#B8C4FF" />
+    </linearGradient>
+  </defs>
+  <!-- Tilted orbital sound ring -->
+  <ellipse
+    cx="32"
+    cy="32"
+    rx="25"
+    ry="10.5"
+    transform="rotate(-28 32 32)"
+    stroke="url(#stellarGrad)"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-opacity="0.72"
+  />
+  <!-- Crisp 4-point celestial star -->
+  <path
+    d="M32 6C33.4 20.4 43.6 30.6 58 32C43.6 33.4 33.4 43.6 32 58C30.6 43.6 20.4 33.4 6 32C20.4 30.6 30.6 20.4 32 6Z"
+    fill="url(#stellarGrad)"
+  />
+  <!-- Subtle dark core play mark -->
+  <path
+    d="M29.4 27.6L36.8 32L29.4 36.4V27.6Z"
+    fill="#09090B"
+  />
+</svg>
