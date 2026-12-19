@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleApiRequest } from '../server/mochyApiPlugin.ts';
+import { handleApiRequest } from './mochyApiPlugin';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || '/', 'https://localhost');
